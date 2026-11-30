@@ -89,7 +89,7 @@ func TestRoutesGuardFiltersCustomerCSV(t *testing.T) {
 	viewer = crm.Viewer{Roles: []string{"chief_editor"}}
 	code, body, hdr := get("/editor/sales")
 	if code != 200 || !strings.Contains(body, "PAGE crm.sales.title") || !strings.Contains(body, "| Kit </editor/sales?item=p1>") ||
-		hdr.Get("Cache-Control") != "no-store" {
+		hdr.Get("Cache-Control") != "no-store" || !strings.HasPrefix(hdr.Get("Content-Type"), "text/html") {
 		t.Fatalf("sales %d %s", code, body)
 	}
 	_, body, _ = get("/editor/sales?item=p1&state=paid")

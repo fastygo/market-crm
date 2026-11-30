@@ -1,12 +1,14 @@
 package crm
 
 import (
+	"bytes"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -93,7 +95,7 @@ func (c *Config) sales(w http.ResponseWriter, r *http.Request, s Store) {
 			return
 		}
 	}
-	_ = salesPage(c, r, v).Render(r.Context(), w)
+	c.html(w, r, salesPage(c, r, v))
 }
 
 func (c *Config) customer(w http.ResponseWriter, r *http.Request, s Store) {
@@ -107,7 +109,18 @@ func (c *Config) customer(w http.ResponseWriter, r *http.Request, s Store) {
 		c.fail(w, r, err)
 		return
 	}
-	_ = customerPage(c, r, cu).Render(r.Context(), w)
+	c.html(w, r, customerPage(c, r, cu))
+}
+
+// html renders into a buffer first, so a render error is a clean 500.
+func (c *Config) html(w http.ResponseWriter, r *http.Request, page templ.Component) {
+	var b bytes.Buffer
+	if err := page.Render(r.Context(), &b); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(b.Bytes())
 }
 
 func (c *Config) export(w http.ResponseWriter, r *http.Request, s Store) {
