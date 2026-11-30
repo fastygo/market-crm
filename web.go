@@ -345,7 +345,11 @@ func (c *Config) mailRows(r *http.Request, ms []Mail) [][]Cell {
 func (c *Config) timelineRows(r *http.Request, ev []Event) [][]Cell {
 	out := [][]Cell{}
 	for _, e := range ev {
-		out = append(out, []Cell{{Text: c.when(e.At)}, {Text: c.t(r, "crm.event."+e.Kind)}, {Text: e.Text}})
+		text := e.Text
+		if e.Status != "" {
+			text += " \u00b7 " + c.mailStatus(r, e.Status)
+		}
+		out = append(out, []Cell{{Text: c.when(e.At)}, {Text: c.t(r, "crm.event."+e.Kind)}, {Text: text}})
 	}
 	return out
 }

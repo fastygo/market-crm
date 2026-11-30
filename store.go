@@ -59,6 +59,7 @@ type Freeze struct {
 type Event struct {
 	At         time.Time
 	Kind, Text string // kind: order, paid, download, freeze, freeze_confirmed, mail
+	Status     string // mail: queued, sent, failed
 }
 
 // Customer is the card of one email.
@@ -317,7 +318,7 @@ func (s Store) Customer(ctx context.Context, email string) (Customer, error) {
 	for _, r := range mrows {
 		m := r.mail()
 		c.Mails = append(c.Mails, m)
-		c.Timeline = append(c.Timeline, Event{At: m.At, Kind: "mail", Text: m.Topic + " " + m.Status})
+		c.Timeline = append(c.Timeline, Event{At: m.At, Kind: "mail", Text: or(m.Subject, m.Topic), Status: m.Status})
 	}
 	n := 0
 	_ = s.App.DB().NewQuery(`SELECT COUNT(*) FROM consents WHERE document = 'marketing' AND LOWER(email) = {:e}`).
