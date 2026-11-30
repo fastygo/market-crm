@@ -6,6 +6,7 @@ package crm
 import (
 	"context"
 	"net/http"
+	"time"
 )
 
 // Viewer is the signed-in user of a request.
@@ -25,6 +26,14 @@ type Config struct {
 	Viewer func(r *http.Request) (Viewer, bool)
 	// T translates a dictionary key ("crm.*"); nil returns the key.
 	T func(ctx context.Context, key string) string
+	// UI renders the screens with the host components.
+	UI UI
+	// Money formats minor units; nil: "12.34 RUB". Zone shows times; nil: UTC.
+	Money func(minor int64, currency string) string
+	Zone  *time.Location
+	// Log reports read errors; Now is the clock (CSV file name).
+	Log func(ctx context.Context, err error)
+	Now func() time.Time
 }
 
 // Allowed reports whether a viewer may open the section.
