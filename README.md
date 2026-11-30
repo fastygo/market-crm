@@ -22,7 +22,8 @@ crm.Mount(mux, app, cfg) // routes: cfg.Patterns()
 journal := crm.Journal{App: app} // Queued before a send, Done after it
 ```
 
-`crm.Keys` lists the dictionary keys the module uses. Importing the
+`crm.Keys` lists the dictionary keys the module uses. A UI that also
+implements `crm.Denier` renders the 403 page itself. Importing the
 package registers the `mail_events` migration.
 
 Decisions: [.project/adr](.project/adr). License: Apache-2.0.

@@ -43,7 +43,7 @@ func (c *Config) guard(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if !c.Allowed(v) {
-			http.Error(w, c.t(r, "crm.denied"), http.StatusForbidden)
+			c.denied(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -110,6 +110,36 @@ func (c *Config) customer(w http.ResponseWriter, r *http.Request, s Store) {
 		return
 	}
 	c.html(w, r, customerPage(c, r, cu))
+}
+
+// Denier is an optional UI method: the host 403 page. Without it the
+// module renders a panel in the host frame.
+type Denier interface {
+	Denied(r *http.Request, title, text string) templ.Component
+}
+
+func (c *Config) denied(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	title, text := c.t(r, "crm.denied_title"), c.t(r, "crm.denied")
+	var page templ.Component
+	switch ui := c.UI.(type) {
+	case nil:
+		http.Error(w, text, http.StatusForbidden)
+		return
+	case Denier:
+		page = ui.Denied(r, title, text)
+	default:
+		page = ui.Page(r, title, nil, ui.Panel(text, "", ui.Actions([]Action{{Href: "/account", Label: c.t(r, "crm.to_account"), Icon: "arrow-left"}})))
+	}
+	var b bytes.Buffer
+	if err := page.Render(r.Context(), &b); err != nil {
+		http.Error(w, text, http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
+	_, _ = w.Write(b.Bytes())
 }
 
 // html renders into a buffer first, so a render error is a clean 500.
@@ -306,7 +336,7 @@ func (c *Config) mailRows(r *http.Request, ms []Mail) [][]Cell {
 	out := [][]Cell{}
 	for _, m := range ms {
 		ans := strings.TrimSpace(m.Provider + " " + m.MessageID + " " + m.Response)
-		out = append(out, []Cell{{Text: c.when(m.At)}, {Text: or(m.Subject, m.Topic)}, {Text: m.Status, Tone: tone(m.Status == StatusSent)},
+		out = append(out, []Cell{{Text: c.when(m.At)}, {Text: or(m.Subject, m.Topic)}, {Text: c.mailStatus(r, m.Status), Tone: tone(m.Status == StatusSent)},
 			{Text: m.Channel}, {Text: ans}})
 	}
 	return out
@@ -330,12 +360,24 @@ func (c *Config) customerMeta(r *http.Request, cu Customer) []string {
 
 // Keys is every dictionary key the module uses (hosts check coverage).
 var Keys = []string{"crm.sales.title", "crm.sales.meta", "crm.sales.export", "crm.sales.filters", "crm.sales.item_lead", "crm.sales.all_items",
-	"crm.sales.items", "crm.sales.items_lead", "crm.sales.orders", "crm.sales.freezes", "crm.sales.back", "crm.empty", "crm.denied", "crm.failed",
+	"crm.sales.items", "crm.sales.items_lead", "crm.sales.orders", "crm.sales.freezes", "crm.sales.back", "crm.empty", "crm.denied", "crm.denied_title", "crm.to_account", "crm.failed",
 	"crm.customer.write", "crm.customer.email", "crm.customer.copy", "crm.customer.purchases", "crm.customer.mails", "crm.customer.timeline",
 	"crm.customer.subject", "crm.customer.orders_n", "crm.col.when", "crm.col.event", "crm.col.detail", "crm.col.item", "crm.col.orders",
 	"crm.col.paid", "crm.col.freezes", "crm.col.order", "crm.col.email", "crm.col.status", "crm.col.total", "crm.col.license",
 	"crm.col.downloads", "crm.col.mails", "crm.col.price", "crm.col.topic", "crm.col.channel", "crm.col.answer",
 	"crm.filter.all", "crm.filter.paid", "crm.filter.unpaid", "crm.filter.not_downloaded", "crm.filter.consent",
 	"crm.state.paid", "crm.state.unpaid", "crm.yes", "crm.no", "crm.consent",
-	"crm.freeze.active", "crm.freeze.used", "crm.freeze.canceled",
+	"crm.freeze.active", "crm.freeze.used", "crm.freeze.canceled", "crm.mail.queued", "crm.mail.sent", "crm.mail.failed",
 	"crm.event.order", "crm.event.paid", "crm.event.download", "crm.event.freeze", "crm.event.freeze_confirmed", "crm.event.mail"}
+
+func (c *Config) mailStatus(r *http.Request, st string) string {
+	switch st {
+	case StatusQueued:
+		return c.t(r, "crm.mail.queued")
+	case StatusSent:
+		return c.t(r, "crm.mail.sent")
+	case StatusFailed:
+		return c.t(r, "crm.mail.failed")
+	}
+	return st
+}

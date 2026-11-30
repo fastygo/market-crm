@@ -83,8 +83,8 @@ func TestRoutesGuardFiltersCustomerCSV(t *testing.T) {
 		t.Fatalf("guest %d", code)
 	}
 	signed, viewer = true, crm.Viewer{Roles: []string{"editor"}}
-	if code, _, _ := get("/editor/sales"); code != http.StatusForbidden {
-		t.Fatalf("editor %d", code)
+	if code, body, _ := get("/editor/sales"); code != http.StatusForbidden || !strings.Contains(body, "PAGE crm.denied_title") || !strings.Contains(body, "/account") {
+		t.Fatalf("editor %d %s", code, body)
 	}
 	viewer = crm.Viewer{Roles: []string{"chief_editor"}}
 	code, body, hdr := get("/editor/sales")
