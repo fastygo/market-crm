@@ -1,0 +1,43 @@
+// Package crm is the sales view, customer card and mail journal of a
+// PocketBase market (ADR-0001). It has no import of the host: the host
+// passes everything it needs in Config.
+package crm
+
+import (
+	"context"
+	"net/http"
+)
+
+// Viewer is the signed-in user of a request.
+type Viewer struct {
+	Email string
+	Roles []string
+	Super bool // PocketBase superuser: always allowed
+}
+
+// Config configures the module.
+type Config struct {
+	// Path is the section root, e.g. "/editor/sales".
+	Path string
+	// Roles may open the section (any of them); superusers always can.
+	Roles []string
+	// Viewer reads the signed-in user of a request; false: a guest.
+	Viewer func(r *http.Request) (Viewer, bool)
+	// T translates a dictionary key ("crm.*"); nil returns the key.
+	T func(ctx context.Context, key string) string
+}
+
+// Allowed reports whether a viewer may open the section.
+func (c Config) Allowed(v Viewer) bool {
+	if v.Super {
+		return true
+	}
+	for _, have := range v.Roles {
+		for _, want := range c.Roles {
+			if have == want {
+				return true
+			}
+		}
+	}
+	return false
+}
